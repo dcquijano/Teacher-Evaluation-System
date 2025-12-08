@@ -16,7 +16,6 @@
         </div>
     </div>
 
-    <!-- Success Message -->
     @if (TempData["SuccessMessage"] != null)
     {
         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -25,7 +24,6 @@
         </div>
     }
 
-    <!-- Evaluation Period Card -->
     @if (ViewBag.EvaluationPeriod != null)
     {
         var period = ViewBag.EvaluationPeriod;
@@ -77,7 +75,6 @@
         </div>
     }
 
-    <!-- Evaluation Summary -->
     <div class="card mb-4">
         <div class="card-header bg-primary text-white">
             <h5 class="mb-0"><i class="bi bi-info-circle"></i> Evaluation Summary</h5>
@@ -155,25 +152,29 @@
                                     <i class="bi bi-star-fill"></i> Overall Average Score
                                 </h4>
                             </div>
+                            @{
+                                // FIX 1: Define variables using cast for comparison safety
+                                var overallAvgDecimal = (decimal)Model.OverallAverage;
+                                var overallBadgeClass = overallAvgDecimal >= 3.2m ? "success" :
+                                overallAvgDecimal >= 2.4m ? "primary" :
+                                overallAvgDecimal >= 1.2m ? "warning" : "danger";
+                            }
                             <div>
                                 <h2 class="mb-0">
-                                    <span class="badge bg-@(Model.OverallAverage >= 4 ? "success" :
-                                                                                                      Model.OverallAverage >= 3 ? "primary" :
-                                                                                                      Model.OverallAverage >= 2 ? "warning" : "danger") fs-3">
-                                        @Model.OverallAverage.ToString("F2") / 5.00
+                                    <span class="badge bg-@overallBadgeClass fs-3">
+                                        @Model.OverallAverage.ToString("F2") / 4.00
                                     </span>
                                 </h2>
                             </div>
                         </div>
                         <div class="progress mt-3" style="height: 30px;">
-                            <div class="progress-bar bg-@(Model.OverallAverage >= 4 ? "success" :
-                                                                                            Model.OverallAverage >= 3 ? "primary" :
-                                                                                            Model.OverallAverage >= 2 ? "warning" : "danger")"
+                            <div class="progress-bar bg-@overallBadgeClass"
                                  role="progressbar"
-                                 style="width: @((Model.OverallAverage / 5) * 100)%"
+                                 {{-- FIX 2: Explicitly cast Model.OverallAverage to decimal before division --}}
+                                 style="width: @(((decimal)Model.OverallAverage / 4.0m) * 100)%"
                                  aria-valuenow="@Model.OverallAverage"
                                  aria-valuemin="0"
-                                 aria-valuemax="5">
+                                 aria-valuemax="4">
                                 <strong>@Model.OverallAverage.ToString("F2")</strong>
                             </div>
                         </div>
@@ -183,7 +184,6 @@
         </div>
     </div>
 
-    <!-- Detailed Scores by Criteria -->
     @foreach (var criteria in Model.CriteriaResults)
     {
         <div class="card mb-4">
@@ -192,7 +192,7 @@
                     <i class="bi bi-list-check"></i> @criteria.CriteriaName
                 </h5>
                 <span class="badge bg-light text-dark fs-6">
-                    Average: @criteria.CriteriaAverage.ToString("F2") / 5.00
+                    Average: @criteria.CriteriaAverage.ToString("F2") / 4.00
                 </span>
             </div>
             <div class="card-body">
@@ -216,14 +216,14 @@
                                     <td class="text-center">@questionNumber</td>
                                     <td>@question.Description</td>
                                     <td class="text-center">
-                                        <span class="badge bg-@(question.ScoreValue >= 4 ? "success" :
-                                                                                                            question.ScoreValue >= 3 ? "primary" :
-                                                                                                            question.ScoreValue >= 2 ? "warning" : "danger") fs-6">
-                                    @question.ScoreValue / 5
+                                        <span class="badge bg-@(question.ScoreValue >= 3.2m ? "success" :
+                                                                                                               question.ScoreValue >= 2.4m ? "primary" :
+                                                                                                               question.ScoreValue >= 1.2m ? "warning" : "danger") fs-6">
+                                    @question.ScoreValue / 4
                                 </span>
                             </td>
                             <td class="text-center">
-                                @for (int i = 1; i <= 5; i++)
+                                @for (int i = 1; i <= 4; i++) // LOOP CHANGED to max 4
                                         {
                                             if (i <= question.ScoreValue)
                                             {
@@ -243,21 +243,26 @@
                             <tr>
                                 <td colspan="2" class="text-end"><strong>Criteria Average:</strong></td>
                                 <td colspan="2" class="text-center">
-                                    <span class="badge bg-@(criteria.CriteriaAverage >= 4 ? "success" :
-                                                                                                      criteria.CriteriaAverage >= 3 ? "primary" :
-                                                                                                      criteria.CriteriaAverage >= 2 ? "warning" : "danger") fs-6">
-                                    @criteria.CriteriaAverage.ToString("F2") / 5.00
-                                </span>
-                            </td>
-                        </tr>
-                    </tfoot>
+                                    @{
+                                        // FIX: Explicitly cast criteria.CriteriaAverage to decimal for safe comparison
+                                        var criteriaAvgDecimal = (decimal)criteria.CriteriaAverage;
+
+                                        var criteriaBadgeClass = criteriaAvgDecimal >= 3.2m ? "success" :
+                                        criteriaAvgDecimal >= 2.4m ? "primary" :
+                                        criteriaAvgDecimal >= 1.2m ? "warning" : "danger";
+                                    }
+                                    <span class="badge bg-@criteriaBadgeClass fs-6">
+                                        @criteria.CriteriaAverage.ToString("F2") / 4.00
+                                    </span>
+                                </td>
+                            </tr>
+                        </tfoot>
                 </table>
             </div>
         </div>
     </div>
         }
 
-    <!-- Comments Section -->
     @if (!string.IsNullOrEmpty(Model.Comments))
     {
         <div class="card mb-4">
@@ -270,10 +275,9 @@
         </div>
     }
 
-    <!-- Action Buttons -->
     <div class="row mb-4">
         <div class="col-md-12">
-         @*    <a asp-action="Index" class="btn btn-secondary">
+            @* <a asp-action="Index" class="btn btn-secondary">
                 <i class="bi bi-arrow-left"></i> Back to List
             </a> *@
             @if (isAdminOrSuperAdmin)
@@ -286,7 +290,6 @@
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
 @if (isAdminOrSuperAdmin)
 {
     <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">

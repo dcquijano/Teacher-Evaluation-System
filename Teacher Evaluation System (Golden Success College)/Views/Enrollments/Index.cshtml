@@ -102,22 +102,20 @@
             <div class="col-lg-4 col-md-6 col-sm-12">
                 <div class="card text-center shadow-sm h-100" style="border-radius:1.25rem;">
                     <div class="card-body d-flex flex-column">
-                   @*      @{
-                            // Get first teacher picture for display
-                            var firstTeacher = item.Teacher;
+                        @{
+                            // Teacher picture intentionally removed from index card to follow request
+                            // The card title and info blocks are necessary to identify the student/section on the index
+                            // var firstTeacher = item.Teacher;
                         }
-                        <img src="@(string.IsNullOrWhiteSpace(firstTeacher?.PicturePath) ? "/images/default-profile.png" : firstTeacher.PicturePath)"
-                             alt="Teacher Picture" class="mb-3 mx-auto"
-                             style="width:80px;height:80px;border-radius:50%;border:3px solid #43a047;object-fit:cover;" /> *@
 
-                   @*      <h5 class="card-title mb-1">@item.Student?.FullName</h5>
+                        <h5 class="card-title mb-1">@item.Student?.FullName</h5>
                         <div class="text-muted small mb-1">
                             <i class="bi bi-building"></i> @item.Student?.Section?.Level?.LevelName
                         </div>
                         <div class="text-muted small mb-2">
                             <i class="bi bi-people"></i> @item.Student?.Section?.SectionName
                         </div>
-                        <hr /> *@
+                        <hr />
 
                         @{
                             // Retrieve enrollment count from ViewBag (using pattern matching for safety)
@@ -606,22 +604,22 @@
             // Load sections on page load if level is selected
             @if (selectedLevelId != null)
             {
-                <text>
-                $.ajax({
-                    url: `/Enrollments/GetSectionsByLevel?levelId=@selectedLevelId`,
-                    method: 'GET',
-                    success: function(res) {
-                        if (res.success) {
-                            var html = '<option value="">All Sections</option>';
-                            res.data.forEach(s => {
-                                var selected = @(selectedSectionId ?? 0) == s.sectionId ? 'selected' : '';
-                                html += `<option value="${s.sectionId}" ${selected}>${s.sectionName}</option>`;
-                            });
-                            $('#filterSection').html(html).prop('disabled', false);
+                    <text>
+                    $.ajax({
+                        url: `/Enrollments/GetSectionsByLevel?levelId=@selectedLevelId`,
+                        method: 'GET',
+                        success: function(res) {
+                            if (res.success) {
+                                var html = '<option value="">All Sections</option>';
+                                res.data.forEach(s => {
+                                    var selected = @(selectedSectionId ?? 0) == s.sectionId ? 'selected' : '';
+                                    html += `<option value="${s.sectionId}" ${selected}>${s.sectionName}</option>`;
+                                });
+                                $('#filterSection').html(html).prop('disabled', false);
+                            }
                         }
-                    }
-                });
-                </text>
+                    });
+                    </text>
             }
 
             // Create Enrollment Button
@@ -634,12 +632,17 @@
 
                 if (isStudentUser) {
                     $('#StudentId').val(currentStudentId).prop('disabled', true);
-                    $('#subjectSelectContainer').show();
-                    $('#subjectMultiSelectContainer').hide();
-                    $('#SubjectId').prop('required', true);
-                    $('#SubjectIds').prop('required', false);
+
+                    // *** FIX FOR STUDENT MULTI-SELECT ***
+                    $('#subjectSelectContainer').hide();      // Hide single select
+                    $('#subjectMultiSelectContainer').show(); // Show multi-select
+                    $('#SubjectId').prop('required', false);
+                    $('#SubjectIds').prop('required', true);  // Require multi-select
+                    // **********************************
+
                     loadSubjectsForStudent(currentStudentId);
                 } else {
+                    // Admin logic (remains multi-select for creation)
                     $('#StudentId').prop('disabled', false);
                     $('#subjectSelectContainer').hide();
                     $('#subjectMultiSelectContainer').show();
@@ -673,9 +676,9 @@
                     url: url,
                     method: 'GET',
                     beforeSend: function() {
-                        if (isStudentUser || excludeEnrollmentId) {
+                        if (excludeEnrollmentId) { // Only for Edit mode (single select)
                             $('#SubjectId').html('<option value="">-- Loading... --</option>');
-                        } else {
+                        } else { // Student Create or Admin Create (multi select)
                             $('#SubjectIds').html('<option disabled>-- Loading... --</option>');
                         }
                     },
@@ -708,20 +711,19 @@
                                 $('#levelInfo').removeClass('alert-warning').addClass('alert-info').fadeIn();
                             }
 
-                            if (isStudentUser || excludeEnrollmentId) {
+                            if (excludeEnrollmentId) {
+                                // Edit mode (single select #SubjectId)
                                 var html = '<option value="">-- Select Subject --</option>';
                                 res.data.forEach(s => {
-                                    // In edit mode, we want to see all options, including the current one, and label already enrolled ones
-                                    if (!excludeEnrollmentId || !s.isEnrolled) {
-                                        html += `<option value="${s.subjectId}">${s.subjectName} (${s.teacherName})</option>`;
-                                    } else {
-                                        // This is redundant with the logic inside the edit handler, but kept for clarity on general load
-                                        html += `<option value="${s.subjectId}" disabled>${s.subjectName} (${s.teacherName}) (Enrolled)</option>`;
-                                    }
+                                    var selected = s.subjectId == res.data.subjectId ? 'selected' : '';
+                                    var enrolledTag = (s.isEnrolled && s.subjectId != res.data.subjectId) ? ' (Already Enrolled)' : (s.subjectId == res.data.subjectId ? ' (Current)' : '');
+                                    html += `<option value="${s.subjectId}" ${selected}>${s.subjectName} (${s.teacherName})${enrolledTag}</option>`;
                                 });
                                 $('#SubjectId').html(html);
                             } else {
+                                // Create mode (multi select #SubjectIds)
                                 var html = '';
+                                // The requirement is to show ALL available subjects for multi-select
                                 availableSubjects.forEach(s => {
                                     html += `<option value="${s.subjectId}">${s.subjectName} (${s.teacherName})</option>`;
                                 });
@@ -756,23 +758,23 @@
                     return;
                 }
 
-                // *** FIX APPLIED HERE ***
+                // *** CRITICAL FIX: Logic to read selected subjects ***
                 var subjects = [];
-                if (isEdit || isStudentUser) {
-                    // Edit mode (isEdit) or Student Create mode (isStudentUser) uses the single select #SubjectId
+                if (isEdit) {
+                    // Edit mode uses the visible single select #SubjectId
                     subjects = [$('#SubjectId').val()].filter(Boolean);
                 } else {
-                    // Admin Create mode uses the multi select #SubjectIds
+                    // Create mode (Admin OR Student) uses the multi select #SubjectIds
                     subjects = $('#SubjectIds').val() || [];
                 }
-                // ************************
+                // ***************************************************
 
 
                 if (subjects.length === 0) {
-                    // FIX: Check against the single select for student create/edit mode
-                    if (isEdit || isStudentUser) { 
+                    // Validation check uses the element that is visible/required
+                    if (isEdit) {
                         $('#SubjectId').addClass('is-invalid');
-                    } else {
+                    } else { // This covers both Admin and Student Create modes now
                         $('#SubjectIds').addClass('is-invalid');
                     }
                     showToast('Please select at least one subject', 'bg-warning');
@@ -784,7 +786,6 @@
                         enrollmentId: parseInt(enrollmentId),
                         studentId: parseInt(studentId),
                         subjectId: parseInt(subjects[0]),
-                        // TeacherId is often determined server-side from SubjectId
                         teacherId: 0
                       }
                     : {

@@ -30,8 +30,6 @@
     </div>
 
 
-
-    <!-- Loading overlay -->
     <div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.7); z-index:1050; text-align:center;">
         <div style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);">
             <div class="spinner-border text-primary" role="status">
@@ -46,7 +44,7 @@
             <tr>
                 <th>Subject</th>
                 <th>Teacher</th>
-                <th>Picture</th>
+                @* Removed Picture header to hide column *@
                 <th>Student</th>
                 <th>Date</th>
                 <th>Average Score</th>
@@ -60,12 +58,7 @@
                 <tr data-id="@item.EvaluationId">
                     <td>@item.SubjectName</td>
                     <td>@item.TeacherName</td>
-                    <td>
-                        <img src="@Url.Content(item.TeacherPicturePath)"
-                             class="rounded-circle"
-                             style="width:40px;height:40px;object-fit:cover;"
-                             onerror="this.src='/images/default-teacher.png'" />
-                    </td>
+                    @* Removed Picture data cell to hide column *@
                     <td>
                         @item.StudentName
                         @if (item.IsAnonymous)
@@ -75,15 +68,21 @@
                     </td>
                     <td>@item.DateEvaluated.ToString("MMM dd, yyyy")</td>
                     <td>
-                        <span class="badge @(item.AverageScore >= 4 ? "bg-success" :
-                                                                          item.AverageScore >= 3 ? "bg-primary" :
-                                                                          item.AverageScore >= 2 ? "bg-warning text-dark" :
-                                                                          "bg-danger") fs-6">
-                        @item.AverageScore.ToString("F2") / 5.00
-                    </span>
-                </td>
-                <td class="text-center">
-                    @if (item.IsAnonymous)
+                        @{
+                            // Cast item.AverageScore (assuming it's double/float) to decimal for comparison
+                            var averageScoreDecimal = (decimal)item.AverageScore;
+
+                            var scoreBadgeClass = averageScoreDecimal >= 3.2m ? "bg-success" :
+                            averageScoreDecimal >= 2.4m ? "bg-primary" :
+                            averageScoreDecimal >= 1.2m ? "bg-warning text-dark" :
+                            "bg-danger";
+                        }
+                        <span class="badge @scoreBadgeClass fs-6">
+                            @item.AverageScore.ToString("F2") / 4.00
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        @if (item.IsAnonymous)
                         {
                             <i class="bi bi-check-circle text-success fs-5" title="Anonymous"></i>
                         }
@@ -113,7 +112,6 @@
     </table>
 </div>
 
-<!-- Delete Confirmation Modal -->
 <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -143,7 +141,6 @@
     </div>
 </div>
 
-<!-- Toast Notification -->
 <div class="position-fixed top-0 end-0 p-3" style="z-index: 1100">
     <div id="toast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
         <div class="d-flex">
@@ -183,9 +180,10 @@
 
             var table = $('#evaluationsTable').DataTable({
                 "columnDefs": [
-                    { "orderable": false, "targets": [2, 6, 7] }
+                    // Adjusted targets based on removed Picture column:
+                    { "orderable": false, "targets": [2, 5, 6] }
                 ],
-                "order": [[4, "desc"]],
+                "order": [[3, "desc"]], // Assuming Date is now column 3
                 "pageLength": 25
             });
 
@@ -195,8 +193,8 @@
                 var row = $(this).closest('tr');
                 var subject = row.find('td:eq(0)').text();
                 var teacher = row.find('td:eq(1)').text();
-                var student = row.find('td:eq(3)').text().trim();
-                var date = row.find('td:eq(4)').text();
+                var student = row.find('td:eq(2)').text().trim(); // Index adjusted
+                var date = row.find('td:eq(3)').text();           // Index adjusted
 
                 $('#deleteDetails').html(`
                     <strong>Subject:</strong> ${subject}<br>
@@ -253,23 +251,23 @@
             // Show TempData messages as toasts
             @if (TempData["SuccessMessage"] != null)
             {
-                    <text>
-                    showToast('@Html.Raw(TempData["SuccessMessage"])', 'bg-success');
-                    </text>
+                            <text>
+                            showToast('@Html.Raw(TempData["SuccessMessage"])', 'bg-success');
+                            </text>
             }
 
             @if (TempData["ErrorMessage"] != null)
             {
-                    <text>
-                    showToast('@Html.Raw(TempData["ErrorMessage"])', 'bg-danger');
-                    </text>
+                            <text>
+                            showToast('@Html.Raw(TempData["ErrorMessage"])', 'bg-danger');
+                            </text>
             }
 
             @if (TempData["InfoMessage"] != null)
             {
-                    <text>
-                    showToast('@Html.Raw(TempData["InfoMessage"])', 'bg-info');
-                    </text>
+                            <text>
+                            showToast('@Html.Raw(TempData["InfoMessage"])', 'bg-info');
+                            </text>
             }
         });
     </script>
