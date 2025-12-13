@@ -147,6 +147,7 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
             return View();
         }
 
+
         // GET: /Auth/ForgotPassword
         [HttpGet]
         public IActionResult ForgotPassword()
@@ -316,6 +317,63 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
             }
 
             return ipAddress ?? "Unknown";
+        }
+
+        // NOTE: Your primary login actions (Login/Logout/AccessDenied) would be here too.
+
+        // GET: /Auth/ConfirmEmail?token=...&email=...
+        public async Task<IActionResult> ConfirmEmail(string token, string email)
+        {
+            if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(email))
+            {
+                TempData["ErrorMessage"] = "Invalid activation link or missing parameters.";
+                return RedirectToAction("Login");
+            }
+
+            var student = await _context.Student.FirstOrDefaultAsync(s => s.Email == email);
+
+            if (student == null)
+            {
+                TempData["ErrorMessage"] = "Account not found.";
+                return RedirectToAction("Login");
+            }
+
+            // 1. Check if already confirmed (Optional, good practice)
+            if (student.EmailConfirmed)
+            {
+                TempData["WarningMessage"] = "Your email is already confirmed. Please log in.";
+                return RedirectToAction("Login");
+            }
+
+            // 2. Check the token validity
+            if (student.EmailConfirmationToken != token)
+            {
+                TempData["ErrorMessage"] = "Invalid confirmation token.";
+                return RedirectToAction("Login");
+            }
+
+            // 3. Check for expiration
+            if (student.TokenExpirationDate.HasValue && student.TokenExpirationDate.Value < DateTime.UtcNow)
+            {
+                // Note: In a production app, you would offer to resend the email here.
+                TempData["ErrorMessage"] = "The activation link has expired. Please contact administration or use the 'Forgot Password' feature to get a new link.";
+                return RedirectToAction("Login");
+            }
+
+            // 4. Confirmation Successful: Update the database
+            student.EmailConfirmed = true;
+            student.EmailConfirmationToken = null; // Clear the token for security
+
+            // NOTE: IsTemporaryPassword remains TRUE here, which will force a password change upon first successful login.
+
+            _context.Update(student);
+            await _context.SaveChangesAsync();
+
+            // 5. Redirect to Login with success message
+            TempData["SuccessMessage"] = "Email confirmed successfully! Please log in using the temporary password provided in your email. You will be prompted to set a permanent password.";
+
+            // Redirect to the Login action
+            return RedirectToAction("Login");
         }
     }
 }

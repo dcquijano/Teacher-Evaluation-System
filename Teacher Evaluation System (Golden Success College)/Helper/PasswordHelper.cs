@@ -1,5 +1,6 @@
 ﻿using BCrypt.Net;
-using Microsoft.CodeAnalysis.Scripting;
+using System.Linq;
+using System;
 
 namespace Teacher_Evaluation_System__Golden_Success_College_.Helper
 {
@@ -9,11 +10,11 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Helper
         {
             return BCrypt.Net.BCrypt.HashPassword(password);
         }
+
         public static bool VerifyPassword(string enteredPassword, string storedHashedPassword)
         {
             if (string.IsNullOrEmpty(enteredPassword) || string.IsNullOrEmpty(storedHashedPassword))
             {
-                // Either password or hash is null/empty, cannot verify
                 return false;
             }
 
@@ -21,12 +22,19 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Helper
             {
                 return BCrypt.Net.BCrypt.Verify(enteredPassword, storedHashedPassword);
             }
-            catch (SaltParseException ex)
+            catch (SaltParseException)
             {
-                // Log error if needed
-                Console.WriteLine($"Error verifying password: {ex.Message}");
                 return false;
             }
+        }
+
+        public static string GenerateRandomPassword(int length = 10)
+        {
+            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
+            var random = new Random();
+
+            return new string(Enumerable.Repeat(chars, length)
+              .Select(s => s[random.Next(s.Length)]).ToArray());
         }
     }
 }

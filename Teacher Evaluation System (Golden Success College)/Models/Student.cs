@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using static Teacher_Evaluation_System__Golden_Success_College_.ViewModels.StudentViewModel;
 
 namespace Teacher_Evaluation_System__Golden_Success_College_.Models
 {
@@ -15,28 +14,28 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Models
         [DataType(DataType.Password)]
         public string? Password { get; set; }
 
-        // Junior High | Senior High | College
-        public int LevelId { get; set; }
+        // --- NEW SECURITY FIELDS ---
+        public bool EmailConfirmed { get; set; } = false; // Is the email verified?
+        public string? EmailConfirmationToken { get; set; } // Token for activation link
+        public DateTime? TokenExpirationDate { get; set; } // Token expiry time
+        public bool IsTemporaryPassword { get; set; } = true; // Force password change on login
 
+        // --- END NEW SECURITY FIELDS ---
+
+        public int LevelId { get; set; }
         [ForeignKey(nameof(LevelId))]
         public Level? Level { get; set; }
 
-        // JHS & SHS use Section
-        public int? SectionId { get; set; }  // COLLEGE = NULL
-
+        public int? SectionId { get; set; }
         [ForeignKey(nameof(SectionId))]
         public Section? Section { get; set; }
 
-        // COLLEGE ONLY → 1st Year, 2nd Year, etc.
         public int? CollegeYearLevel { get; set; }
-
-        // Role: Student, Admin, SuperAdmin
         public int RoleId { get; set; }
 
         [ForeignKey(nameof(RoleId))]
         public Role? Role { get; set; }
 
-        // ⭐ ADD THIS
         public ICollection<Enrollment>? Enrollments { get; set; }
     }
 }

@@ -381,12 +381,12 @@
             var newPass = $("#NewPassword").val();
 
             if (!currentPass || !newPass) {
-                showToast('Please fill in all fields', 'bg-warning');
+                showToast('Please fill in all fields', 'bg-danger');
                 return;
             }
 
             if (newPass.length < 6) {
-                showToast('Password must be at least 6 characters', 'bg-warning');
+                showToast('Password must be at least 6 characters', 'bg-danger');
                 return;
             }
 

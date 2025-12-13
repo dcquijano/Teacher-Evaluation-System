@@ -105,12 +105,16 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
             var studentId = GetCurrentStudentId();
             var student = await _context.Student.FindAsync(studentId);
 
-            var availablePairs = await GetAvailableTeacherSubjectPairs(studentId, currentPeriod.EvaluationPeriodId);
+            // Check if student has ANY enrollments (regardless of evaluation status)
+            var hasAnyEnrollments = await _context.Enrollment
+                .AnyAsync(e => e.StudentId == studentId);
 
-            if (!availablePairs.Any())
+            if (!hasAnyEnrollments)
             {
+                // Student has NO enrollments at all
                 ViewBag.HasAvailableEnrollments = false;
-                TempData["Message"] = "You have completed all evaluations for this period. Thank you!";
+                ViewBag.HasNoEnrollments = true;
+                TempData["WarningMessage"] = "You are not currently enrolled in any subjects. Please complete your enrollment first.";
 
                 var emptyViewModel = new EvaluationFormViewModel
                 {
@@ -120,11 +124,33 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
 
                 ViewBag.Teachers = new List<SelectListItem>();
                 ViewBag.Subjects = new List<SelectListItem>();
-                ViewBag.Students = new SelectList(new[] { new { Value = studentId, Text = student?.FullName } }, "Value", "Text", studentId);
 
                 return View(emptyViewModel);
             }
 
+            // Get available teacher-subject pairs (not yet evaluated)
+            var availablePairs = await GetAvailableTeacherSubjectPairs(studentId, currentPeriod.EvaluationPeriodId);
+
+            if (!availablePairs.Any())
+            {
+                // All evaluations completed
+                ViewBag.HasAvailableEnrollments = false;
+                ViewBag.HasNoEnrollments = false;
+                TempData["SuccessMessage"] = "You have completed all evaluations for this period. Thank you!";
+
+                var emptyViewModel = new EvaluationFormViewModel
+                {
+                    StudentId = studentId,
+                    StudentName = student?.FullName
+                };
+
+                ViewBag.Teachers = new List<SelectListItem>();
+                ViewBag.Subjects = new List<SelectListItem>();
+
+                return View(emptyViewModel);
+            }
+
+            // Normal flow: Build teacher list and criteria
             var teachers = availablePairs
                 .Select(x => x.Teacher)
                 .DistinctBy(t => t.TeacherId)
@@ -164,8 +190,8 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
 
             ViewBag.Teachers = teachers;
             ViewBag.Subjects = new List<SelectListItem>();
-            ViewBag.Students = new SelectList(new[] { new { Value = studentId, Text = student?.FullName } }, "Value", "Text", studentId);
             ViewBag.HasAvailableEnrollments = true;
+            ViewBag.HasNoEnrollments = false;
 
             return View(viewModel);
         }

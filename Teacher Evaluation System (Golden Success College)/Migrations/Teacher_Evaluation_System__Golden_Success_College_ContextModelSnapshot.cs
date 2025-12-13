@@ -499,8 +499,17 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("EmailConfirmationToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("bit");
+
                     b.Property<string>("FullName")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsTemporaryPassword")
+                        .HasColumnType("bit");
 
                     b.Property<int>("LevelId")
                         .HasColumnType("int");
@@ -513,6 +522,9 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
 
                     b.Property<int?>("SectionId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("TokenExpirationDate")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("StudentId");
 
@@ -634,7 +646,7 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                             UserId = 1,
                             Email = "ninojusay1@gmail.com",
                             FullName = "Default Super Admin",
-                            Password = "$2a$11$FwcLEb/pzaBV2LjCUiHj1OhwA.7oyewydxgU/8d4wQuEbgkLqR08e",
+                            Password = "$2a$11$2HOtBJW1u26geCa3aJVdrekM1NJPYnuPVNEXKkuWUtiQS3UVaIoWK",
                             RoleId = 3
                         },
                         new
@@ -642,7 +654,7 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                             UserId = 2,
                             Email = "admin@example.com",
                             FullName = "Default Admin",
-                            Password = "$2a$11$RNMuYlYhEZ0JkooDW9dfZuMrb/lBiCQbzU3Avf2wj7YB0R0ALn8TS",
+                            Password = "$2a$11$JQGmSwgrg5zRdZr8eYPNBe/VOEWNJPmGWIMMJI.LMIuNR9lqLzvZa",
                             RoleId = 2
                         });
                 });
