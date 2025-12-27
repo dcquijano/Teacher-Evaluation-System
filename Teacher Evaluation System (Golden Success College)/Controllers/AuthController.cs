@@ -168,70 +168,130 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
 
             if (user == null && student == null)
             {
-                ModelState.AddModelError("", "Email not found");
+                ModelState.AddModelError("", "Email not found in our system.");
                 return View(model);
             }
 
-            // Generate a reset token
+            // Generate a secure reset token
             var token = Guid.NewGuid().ToString();
+            var tokenExpiry = DateTime.Now.AddHours(1); // Token valid for 1 hour
+
+            // IMPORTANT: Save token to database
+            if (user != null)
+            {
+                user.ResetToken = token;
+                user.ResetTokenExpiry = tokenExpiry;
+                _context.Update(user);
+            }
+
+            if (student != null)
+            {
+                student.ResetToken = token;
+                student.ResetTokenExpiry = tokenExpiry;
+                _context.Update(student);
+            }
+
+            await _context.SaveChangesAsync();
 
             // Build reset link
-            var resetLink = Url.Action("ResetPassword", "Auth", new { token = token, email = model.Email }, Request.Scheme);
+            var resetLink = Url.Action("ResetPassword", "Auth",
+                new { token = token, email = model.Email },
+                Request.Scheme);
 
             string subject = "Password Reset Request";
             string body = $@"
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset='UTF-8'>
-                    <title>Password Reset</title>
-                </head>
-                <body style='font-family: Arial, sans-serif; background-color: #f8f9fa; margin: 0; padding: 0;'>
-                    <table width='100%' cellpadding='0' cellspacing='0' style='background-color: #f8f9fa; padding: 30px 0;'>
-                        <tr>
-                            <td align='center'>
-                                <table width='600' cellpadding='0' cellspacing='0' style='background-color: #ffffff; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1);'>
-                                    <tr>
-                                        <td style='padding: 30px; text-align: center;'>
-                                            <h2 style='color: #343a40;'>Reset Your Password</h2>
-                                            <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
-                                                You requested a password reset. Click the button below to set a new password:
-                                            </p>
-                                            <a href='{resetLink}' 
-                                               style='display: inline-block; padding: 12px 25px; margin: 20px 0; font-size: 16px; color: #ffffff; background-color: #007bff; text-decoration: none; border-radius: 5px;'>
-                                               Reset Password
-                                            </a>
-                                            <p style='color: #6c757d; font-size: 14px;'>
-                                                If you did not request this, please ignore this email.
-                                            </p>
-                                            <hr style='border: none; border-top: 1px solid #dee2e6;'/>
-                                            <p style='color: #adb5bd; font-size: 12px;'>
-                                                &copy; {DateTime.Now.Year} Golden Success College. All rights reserved.
-                                            </p>
-                                        </td>
-                                    </tr>
-                                </table>
-                            </td>
-                        </tr>
-                    </table>
-                </body>
-                </html>";
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset='UTF-8'>
+            <title>Password Reset</title>
+        </head>
+        <body style='font-family: Arial, sans-serif; background-color: #f8f9fa; margin: 0; padding: 0;'>
+            <table width='100%' cellpadding='0' cellspacing='0' style='background-color: #f8f9fa; padding: 30px 0;'>
+                <tr>
+                    <td align='center'>
+                        <table width='600' cellpadding='0' cellspacing='0' style='background-color: #ffffff; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1);'>
+                            <tr>
+                                <td style='padding: 30px; text-align: center;'>
+                                    <h2 style='color: #343a40;'>Reset Your Password</h2>
+                                    <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
+                                        You requested a password reset. Click the button below to set a new password:
+                                    </p>
+                                    <a href='{resetLink}' 
+                                       style='display: inline-block; padding: 12px 25px; margin: 20px 0; font-size: 16px; color: #ffffff; background-color: #007bff; text-decoration: none; border-radius: 5px;'>
+                                       Reset Password
+                                    </a>
+                                    <p style='color: #6c757d; font-size: 14px;'>
+                                        <strong>This link will expire in 1 hour.</strong>
+                                    </p>
+                                    <p style='color: #6c757d; font-size: 14px;'>
+                                        If you did not request this, please ignore this email and your password will remain unchanged.
+                                    </p>
+                                    <hr style='border: none; border-top: 1px solid #dee2e6; margin: 20px 0;'/>
+                                    <p style='color: #adb5bd; font-size: 12px;'>
+                                        &copy; {DateTime.Now.Year} Golden Success College. All rights reserved.
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </body>
+        </html>";
 
-            await _emailService.SendEmailAsync(model.Email, subject, body);
+            try
+            {
+                await _emailService.SendEmailAsync(model.Email, subject, body);
+                TempData["SuccessMessage"] = "Password reset link has been sent to your email. Please check your inbox.";
+            }
+            catch (Exception ex)
+            {
+                // Log error if you have logging configured
+                TempData["ErrorMessage"] = "Failed to send reset email. Please try again later.";
+                return View(model);
+            }
 
-            TempData["SuccessMessage"] = "Password reset link has been sent to your email.";
             return RedirectToAction(nameof(ForgotPassword));
         }
 
         // GET: /Auth/ResetPassword?token=xyz&email=abc
         [HttpGet]
-        public IActionResult ResetPassword(string token, string email)
+        public async Task<IActionResult> ResetPassword(string token, string email)
         {
+            if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(email))
+            {
+                TempData["ErrorMessage"] = "Invalid password reset link.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            // VERIFY TOKEN EXISTS AND IS VALID
+            var user = await _context.User
+                .FirstOrDefaultAsync(u => u.Email == email && u.ResetToken == token);
+
+            var student = await _context.Student
+                .FirstOrDefaultAsync(s => s.Email == email && s.ResetToken == token);
+
+            if (user == null && student == null)
+            {
+                TempData["ErrorMessage"] = "Invalid or expired reset link.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            // CHECK IF TOKEN HAS EXPIRED
+            var tokenExpiry = user?.ResetTokenExpiry ?? student?.ResetTokenExpiry;
+            if (tokenExpiry == null || tokenExpiry < DateTime.Now)
+            {
+                TempData["ErrorMessage"] = "This reset link has expired. Please request a new one.";
+                return RedirectToAction(nameof(ForgotPassword));
+            }
+
             var model = new ForgotPasswordViewModel
             {
                 Token = token,
                 Email = email
             };
+
             return View(model);
         }
 
@@ -243,58 +303,83 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var user = await _context.User.FirstOrDefaultAsync(u => u.Email == model.Email);
-            var student = await _context.Student.FirstOrDefaultAsync(s => s.Email == model.Email);
+            // VERIFY TOKEN AGAIN
+            var user = await _context.User
+                .FirstOrDefaultAsync(u => u.Email == model.Email && u.ResetToken == model.Token);
+
+            var student = await _context.Student
+                .FirstOrDefaultAsync(s => s.Email == model.Email && s.ResetToken == model.Token);
 
             if (user == null && student == null)
             {
-                ModelState.AddModelError("", "Invalid request");
+                ModelState.AddModelError("", "Invalid or expired reset token.");
                 return View(model);
             }
 
-            // Update password
+            // CHECK EXPIRY AGAIN
+            var tokenExpiry = user?.ResetTokenExpiry ?? student?.ResetTokenExpiry;
+            if (tokenExpiry == null || tokenExpiry < DateTime.Now)
+            {
+                ModelState.AddModelError("", "This reset link has expired. Please request a new one.");
+                return View(model);
+            }
+
+            // Update password and CLEAR THE TOKEN
             if (user != null)
+            {
                 user.Password = PasswordHelper.HashPassword(model.NewPassword);
+                user.ResetToken = null; // Clear token so it can't be reused
+                user.ResetTokenExpiry = null;
+                _context.Update(user);
+            }
             else if (student != null)
+            {
                 student.Password = PasswordHelper.HashPassword(model.NewPassword);
+                student.ResetToken = null; // Clear token so it can't be reused
+                student.ResetTokenExpiry = null;
+                _context.Update(student);
+            }
 
             await _context.SaveChangesAsync();
 
             // Send success email
             string subject = "Password Successfully Changed";
             string body = $@"
-                    <!DOCTYPE html>
-                    <html>
-                    <head>
-                        <meta charset='UTF-8'>
-                        <title>Password Changed</title>
-                    </head>
-                    <body style='font-family: Arial, sans-serif; background-color: #f8f9fa; margin: 0; padding: 0;'>
-                        <table width='100%' cellpadding='0' cellspacing='0' style='background-color: #f8f9fa; padding: 30px 0;'>
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset='UTF-8'>
+            <title>Password Changed</title>
+        </head>
+        <body style='font-family: Arial, sans-serif; background-color: #f8f9fa; margin: 0; padding: 0;'>
+            <table width='100%' cellpadding='0' cellspacing='0' style='background-color: #f8f9fa; padding: 30px 0;'>
+                <tr>
+                    <td align='center'>
+                        <table width='600' cellpadding='0' cellspacing='0' style='background-color: #ffffff; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1);'>
                             <tr>
-                                <td align='center'>
-                                    <table width='600' cellpadding='0' cellspacing='0' style='background-color: #ffffff; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1);'>
-                                        <tr>
-                                            <td style='padding: 30px; text-align: center;'>
-                                                <h2 style='color: #28a745;'>Password Successfully Changed</h2>
-                                                <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
-                                                    Your password has been successfully updated.
-                                                </p>
-                                                <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
-                                                    If you did not perform this action, please contact support immediately.
-                                                </p>
-                                                <hr style='border: none; border-top: 1px solid #dee2e6; margin: 20px 0;'/>
-                                                <p style='color: #adb5bd; font-size: 12px;'>
-                                                    &copy; {DateTime.Now.Year} Golden Success College. All rights reserved.
-                                                </p>
-                                            </td>
-                                        </tr>
-                                    </table>
+                                <td style='padding: 30px; text-align: center;'>
+                                    <h2 style='color: #28a745;'>Password Successfully Changed</h2>
+                                    <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
+                                        Your password has been successfully updated.
+                                    </p>
+                                    <p style='color: #6c757d; font-size: 16px; line-height: 1.5;'>
+                                        You can now login with your new password.
+                                    </p>
+                                    <p style='color: #dc3545; font-size: 14px; line-height: 1.5;'>
+                                        <strong>If you did not perform this action, please contact support immediately.</strong>
+                                    </p>
+                                    <hr style='border: none; border-top: 1px solid #dee2e6; margin: 20px 0;'/>
+                                    <p style='color: #adb5bd; font-size: 12px;'>
+                                        &copy; {DateTime.Now.Year} Golden Success College. All rights reserved.
+                                    </p>
                                 </td>
                             </tr>
                         </table>
-                    </body>
-                    </html>";
+                    </td>
+                </tr>
+            </table>
+        </body>
+        </html>";
 
             var recipientEmail = user?.Email ?? student?.Email;
             if (!string.IsNullOrEmpty(recipientEmail))
@@ -302,9 +387,11 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Controllers
                 await _emailService.SendEmailAsync(recipientEmail, subject, body);
             }
 
-            TempData["SuccessMessage"] = "Password successfully updated! A confirmation email has been sent.";
+            TempData["SuccessMessage"] = "Password successfully updated! You can now login with your new password.";
             return RedirectToAction("Login", "Auth");
         }
+
+
 
         private string GetClientIpAddress()
         {

@@ -517,6 +517,12 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                     b.Property<string>("Password")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ResetToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResetTokenExpiry")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -631,6 +637,12 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                     b.Property<string>("Password")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ResetToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResetTokenExpiry")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -646,7 +658,7 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                             UserId = 1,
                             Email = "ninojusay1@gmail.com",
                             FullName = "Default Super Admin",
-                            Password = "$2a$11$2HOtBJW1u26geCa3aJVdrekM1NJPYnuPVNEXKkuWUtiQS3UVaIoWK",
+                            Password = "$2a$11$dlgk3tqgdi3gjZ9stFUVv.eRhxuEw.Z2n/BfXjEdtYmisuF.gYtNe",
                             RoleId = 3
                         },
                         new
@@ -654,7 +666,7 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Migrations
                             UserId = 2,
                             Email = "admin@example.com",
                             FullName = "Default Admin",
-                            Password = "$2a$11$JQGmSwgrg5zRdZr8eYPNBe/VOEWNJPmGWIMMJI.LMIuNR9lqLzvZa",
+                            Password = "$2a$11$Jps75RqdeioiWCCTcRwFG.KiNzlDiCa/kUA6GKX8yH2WwlCqKQmQO",
                             RoleId = 2
                         });
                 });

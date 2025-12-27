@@ -36,6 +36,9 @@ namespace Teacher_Evaluation_System__Golden_Success_College_.Models
         [ForeignKey(nameof(RoleId))]
         public Role? Role { get; set; }
 
+
+        public string? ResetToken { get; set; }
+        public DateTime? ResetTokenExpiry { get; set; }
         public ICollection<Enrollment>? Enrollments { get; set; }
     }
 }
